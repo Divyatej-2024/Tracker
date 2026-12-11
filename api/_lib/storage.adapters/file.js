@@ -13,6 +13,16 @@ const DOCS_DIR = path.join(DATA_DIR, 'docs');
 
 let logs = [];
 
+function writeJsonAtomic(filename, value) {
+  const temp = `${filename}.${process.pid}.${require('crypto').randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temp, JSON.stringify(value, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    fs.renameSync(temp, filename);
+  } finally {
+    if (fs.existsSync(temp)) fs.unlinkSync(temp);
+  }
+}
+
 function ensureDataDir() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -49,7 +59,7 @@ function loadFromFile() {
 function persistToFile() {
   try {
     ensureDataDir();
-    fs.writeFileSync(LOGS_FILE, JSON.stringify(logs, null, 2), 'utf8');
+    writeJsonAtomic(LOGS_FILE, logs);
   } catch (err) {
     console.warn('storage: could not persist logs to disk — data remains in-memory');
   }
@@ -70,9 +80,9 @@ function loadAppsFromFile() {
 function persistAppsToFile(apps) {
   try {
     ensureDataDir();
-    fs.writeFileSync(APPS_FILE, JSON.stringify(apps, null, 2), 'utf8');
+    writeJsonAtomic(APPS_FILE, apps);
   } catch (err) {
-    console.warn('storage: could not persist applications to disk');
+    throw new Error('Application storage unavailable');
   }
 }
 
@@ -90,9 +100,9 @@ function loadDocsFromFile() {
 function persistDocsToFile(docs) {
   try {
     ensureDataDir();
-    fs.writeFileSync(DOCS_FILE, JSON.stringify(docs, null, 2), 'utf8');
+    writeJsonAtomic(DOCS_FILE, docs);
   } catch (err) {
-    console.warn('storage: could not persist documents to disk');
+    throw new Error('Document storage unavailable');
   }
 }
 
@@ -110,7 +120,7 @@ async function addDocument({ name, mimeType, contentBase64 }) {
     const buffer = Buffer.from(contentBase64 || '', 'base64');
     fs.writeFileSync(path.join(DOCS_DIR, filename), buffer);
   } catch (err) {
-    console.warn('storage: failed to write document file, storing metadata only');
+    throw new Error('Document storage unavailable');
   }
   const doc = { id, name, filename, mimeType, createdAt: now };
   docs.push(doc);
@@ -175,7 +185,9 @@ async function updateApplication(id, updates) {
   const idx = apps.findIndex((a) => a.id === id);
   if (idx === -1) throw new Error('Not found');
   const app = apps[idx];
-  const merged = Object.assign({}, app, updates);
+  const allowed = ['title', 'company', 'dateApplied', 'status', 'tags', 'notes', 'archived'];
+  const merged = { ...app };
+  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(updates, key)) merged[key] = updates[key];
   apps[idx] = merged;
   persistAppsToFile(apps);
   return merged;
