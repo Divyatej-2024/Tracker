@@ -3,7 +3,7 @@ const path = require('path');
 
 // Durable storage for local / dev environments. In serverless environments
 // (e.g. Vercel) the filesystem is ephemeral; this adapter will attempt to
-// persist to disk and gracefully fall back to memory on failure.
+// persist to disk; application and document failures must not appear as empty records.
 
 const DATA_DIR = path.join(__dirname, '..', '..', '..', 'data');
 const LOGS_FILE = path.join(DATA_DIR, 'logs.json');
@@ -69,11 +69,11 @@ function loadAppsFromFile() {
   try {
     ensureDataDir();
     const raw = fs.readFileSync(APPS_FILE, 'utf8');
-    const apps = JSON.parse(raw || '[]');
+    const apps = JSON.parse(raw);
+    if (!Array.isArray(apps)) throw new Error('Invalid application data');
     return apps;
   } catch (err) {
-    console.warn('storage: could not load applications from disk — returning empty list');
-    return [];
+    throw new Error('Application storage unavailable');
   }
 }
 
@@ -90,10 +90,11 @@ function loadDocsFromFile() {
   try {
     ensureDataDir();
     const raw = fs.readFileSync(DOCS_FILE, 'utf8');
-    return JSON.parse(raw || '[]');
+    const docs = JSON.parse(raw);
+    if (!Array.isArray(docs)) throw new Error('Invalid document data');
+    return docs;
   } catch (err) {
-    console.warn('storage: could not load documents from disk — returning empty list');
-    return [];
+    throw new Error('Document storage unavailable');
   }
 }
 
@@ -118,7 +119,7 @@ async function addDocument({ name, mimeType, contentBase64 }) {
   try {
     ensureDataDir();
     const buffer = Buffer.from(contentBase64 || '', 'base64');
-    fs.writeFileSync(path.join(DOCS_DIR, filename), buffer);
+    fs.writeFileSync(path.join(DOCS_DIR, filename), buffer, { mode: 0o600, flag: 'wx' });
   } catch (err) {
     throw new Error('Document storage unavailable');
   }
