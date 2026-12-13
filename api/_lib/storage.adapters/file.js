@@ -5,7 +5,7 @@ const path = require('path');
 // (e.g. Vercel) the filesystem is ephemeral; this adapter will attempt to
 // persist to disk; application and document failures must not appear as empty records.
 
-const DATA_DIR = path.join(__dirname, '..', '..', '..', 'data');
+const DATA_DIR = process.env.TRACKER_DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
 const LOGS_FILE = path.join(DATA_DIR, 'logs.json');
 const APPS_FILE = path.join(DATA_DIR, 'applications.json');
 const DOCS_FILE = path.join(DATA_DIR, 'documents.json');
