@@ -16,6 +16,18 @@ test('application persistence and corrupt data protection', async () => {
     assert.equal(updated.status, 'Applied');
     await store.deleteApplication(app.id);
     assert.deepEqual(await store.getApplications(), []);
+    const input = { date: '2026-12-01', applications: 1, recruiters: 2, projectHours: 3 };
+    await store.addLog(input);
+    await store.addLog({ ...input, date: '2026-12-02' });
+    assert.equal((await store.getLogs()).length, 2);
+    const doc = await store.addDocument({ name: 'test.txt', mimeType: 'text/plain', contentBase64: Buffer.from('test').toString('base64') });
+    assert.equal((await store.getDocumentFile(doc.id)).toString(), 'test');
+    assert.equal(await store.deleteDocument(doc.id), true);
+    assert.equal(await store.getDocumentFile(doc.id), null);
+    const logFile = path.join(dir, 'logs.json');
+    fs.writeFileSync(logFile, 'broken');
+    await assert.rejects(store.addLog(input), /Log storage unavailable/);
+    assert.equal(fs.readFileSync(logFile, 'utf8'), 'broken');
     const file = path.join(dir, 'applications.json');
     fs.writeFileSync(file, 'invalid JSON');
     await assert.rejects(store.addApplication({ title: 'Example' }), /storage unavailable/);

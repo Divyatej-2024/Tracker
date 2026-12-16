@@ -26,19 +26,19 @@ function writeJsonAtomic(filename, value) {
 function ensureDataDir() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
     }
     if (!fs.existsSync(LOGS_FILE)) {
-      fs.writeFileSync(LOGS_FILE, '[]', 'utf8');
+      fs.writeFileSync(LOGS_FILE, '[]', { encoding: 'utf8', mode: 0o600 });
     }
     if (!fs.existsSync(APPS_FILE)) {
-      fs.writeFileSync(APPS_FILE, '[]', 'utf8');
+      fs.writeFileSync(APPS_FILE, '[]', { encoding: 'utf8', mode: 0o600 });
     }
     if (!fs.existsSync(DOCS_FILE)) {
-      fs.writeFileSync(DOCS_FILE, '[]', 'utf8');
+      fs.writeFileSync(DOCS_FILE, '[]', { encoding: 'utf8', mode: 0o600 });
     }
     if (!fs.existsSync(DOCS_DIR)) {
-      fs.mkdirSync(DOCS_DIR, { recursive: true });
+      fs.mkdirSync(DOCS_DIR, { recursive: true, mode: 0o700 });
     }
   } catch (err) {
     // If the platform doesn't allow writes, we'll continue with in-memory.
@@ -49,10 +49,11 @@ function loadFromFile() {
   try {
     ensureDataDir();
     const raw = fs.readFileSync(LOGS_FILE, 'utf8');
-    logs = JSON.parse(raw || '[]');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('Invalid log data');
+    logs = parsed;
   } catch (err) {
-    logs = logs || [];
-    console.warn('storage: could not load logs from disk — using in-memory storage');
+    throw new Error('Log storage unavailable');
   }
 }
 
@@ -61,7 +62,7 @@ function persistToFile() {
     ensureDataDir();
     writeJsonAtomic(LOGS_FILE, logs);
   } catch (err) {
-    console.warn('storage: could not persist logs to disk — data remains in-memory');
+    throw new Error('Log storage unavailable');
   }
 }
 
@@ -125,7 +126,11 @@ async function addDocument({ name, mimeType, contentBase64 }) {
   }
   const doc = { id, name, filename, mimeType, createdAt: now };
   docs.push(doc);
-  persistDocsToFile(docs);
+  try { persistDocsToFile(docs); }
+  catch (error) {
+    fs.rmSync(path.join(DOCS_DIR, filename), { force: true });
+    throw error;
+  }
   return doc;
 }
 
@@ -230,14 +235,13 @@ function normalizeLog(input) {
 }
 
 async function getLogs() {
-  if (!logs || logs.length === 0) {
-    loadFromFile();
-  }
+  loadFromFile();
   return [...logs].sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 async function addLog(input) {
   const log = normalizeLog(input);
+  loadFromFile();
   logs.push(log);
   persistToFile();
   return log;
