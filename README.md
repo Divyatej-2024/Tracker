@@ -173,3 +173,7 @@ Tracker/
 ## 📝 License
 
 MIT License — see LICENSE for details.
+
+### Vercel browser-test project
+
+Browser tests run in GitHub Actions; the `tests/browser` directory is not a Vercel application. Automatic Vercel builds for the separate `browser-f3m3` test-directory project are configured to be skipped. The real Tracker project continues to build independently.
