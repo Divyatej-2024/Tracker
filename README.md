@@ -15,7 +15,7 @@ A comprehensive job tracking and career management platform. Track job applicati
 ## Stack
 - **Frontend:** HTML, CSS, Vanilla JS (PWA-ready)
 - **Backend:** Node.js serverless functions (Vercel `api/`)
-- **Storage:** File-based persistence (dev) / ready for DB integration
+- **Storage:** File-based persistence (local development) / PostgreSQL (hosted)
 - **Deployment:** Vercel with GitHub Actions CI/CD
 
 ## 🚀 Quick Start
@@ -63,6 +63,10 @@ A comprehensive job tracking and career management platform. Track job applicati
 **Optional:**
 - `STORAGE_ADAPTER`: `file` (default) or `memory`
 - `NODE_ENV`: `development` or `production`
+
+## Hosted database (required)
+
+Vercel functions cannot reliably save records on an ephemeral filesystem. The Vercel runtime therefore defaults to the PostgreSQL adapter; file or memory adapters are rejected there. Provision a dedicated PostgreSQL database for this single-user Tracker instance, apply `db/tracker-schema.sql` through an authorized database administration tool, and set the connection string as the server-only `TRACKER_DATABASE_URL` environment variable (use the provider's TLS configuration). Never commit credentials. The database is scoped to one private Tracker instance; it is not a multi-tenant database or public service. Missing/unavailable storage fails rather than silently returning empty records. Back up local records and explicitly migrate them before switching; no migration of existing user data was attempted. CI uses a disposable PostgreSQL database and fictional records.
 
 ## 📦 Deployment
 
@@ -169,3 +173,7 @@ Tracker/
 ## 📝 License
 
 MIT License — see LICENSE for details.
+
+### Vercel browser-test project
+
+Browser tests run in GitHub Actions; the `tests/browser` directory is not a Vercel application. Automatic Vercel builds for the separate `browser-f3m3` test-directory project are configured to be skipped. The real Tracker project continues to build independently.
